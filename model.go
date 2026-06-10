@@ -50,3 +50,7 @@ func NewModel(query string) Model {
 		query: query,
 	}
 }
+
+func play() {
+	
+}

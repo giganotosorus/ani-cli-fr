@@ -4,12 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+
 	"strings"
-
-	tea "github.com/charmbracelet/bubbletea"
+	// tea "github.com/charmbracelet/bubbletea"
 )
-
-
 
 func main() {
 
@@ -28,6 +26,24 @@ func main() {
 
 	query := strings.Join(flag.Args(), " ")
 
-	m := NewModel(query)
-	tea.NewProgram(m).Run()
+	// m := NewModel(query)
+	// tea.NewProgram(m).Run()
+
+	api := NewApi("animesama")
+	animeList := api.searchAnimesama(query)
+	if len(animeList) <= 0 {
+		fmt.Println("Aucun animé trouvé pour cette recherche ", query)
+		return
+	}
+
+
+	var selectedTitle string
+	for name := range(animeList) {
+		selectedTitle = name
+		break
+	}
+
+	fmt.Println("Selected title:", selectedTitle)
+
+	api.getAnimesamaSeasons(selectedTitle, animeList[selectedTitle])
 }
