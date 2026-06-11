@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -157,7 +156,6 @@ func (a *Api) animesamaEpisodes(catalogue string, season string, epIndex int) st
 
 			if epIndex < len(urls) {
 				url := normalizeVidmoly(urls[epIndex])
-				fmt.Println(url)
 				return url
 			}
 		}
@@ -183,7 +181,6 @@ func (a *Api) countEpisodesAnimesama(catalogueURL string, season string) int {
 	// regex bloc eps1 / eps2
 	blockRe := regexp.MustCompile(`var\s+(eps2|eps1)\s*=\s*\[(?s)(.*?)\];`)
 
-	// regex vidmoly
 	urlRe := regexp.MustCompile(`https://vidmoly\.`)
 
 	priorities := []string{"eps2", "eps1"}

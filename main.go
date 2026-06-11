@@ -4,9 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 
 	"strings"
-	// tea "github.com/charmbracelet/bubbletea"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func main() {
@@ -22,12 +23,17 @@ func main() {
 	flag.BoolVar(&cont, "continue", false, "Continuer depuis l'historique")
 	flag.BoolVar(&cont, "c", false, "Continuer depuis l'historique")
 
+	var source string
+	flag.StringVar(&source, "source", "animesama", "Source : animesama (défaut) ou voiranime")
+
 	flag.Parse()
 
 	query := strings.Join(flag.Args(), " ")
 
-	// m := NewModel(query)
-	// tea.NewProgram(m).Run()
+	m := NewModel(query, source)
+	tea.NewProgram(m).Run()
+
+	return
 
 	api := NewApi("animesama")
 	animeList := api.searchAnimesama(query)
@@ -61,10 +67,41 @@ func main() {
 	}
 
 
-	fmt.Println(epCount)
+	selectedEp := epCount
 
-	vidmolyUrl := api.animesamaEpisodes(animeList[selectedTitle], seasons[selectedSeason], epCount-1)
+	vidmolyUrl := api.animesamaEpisodes(animeList[selectedTitle], seasons[selectedSeason], selectedEp - 1)
 	master := api.getMasterFromVidmoly(vidmolyUrl)
 
-	fmt.Println(master)
+	playEpisode("mpv", selectedTitle, selectedEp, master, false)
+}
+
+
+
+func playEpisode(player string, title string, epNo int, episodeURL string, noDetach bool) error {
+
+	args := []string{
+		"--tls-verify=no",
+		"--referrer=https://vidmoly.biz/",
+		"--user-agent=" + AGENT,
+		"--force-media-title=" + title + " Épisode " + fmt.Sprint(epNo),
+		episodeURL,
+	}
+
+	cmd := exec.Command(player, args...)
+
+	if noDetach {
+		// mode premier plan
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		cmd.Stdin = os.Stdin
+
+		return cmd.Run()
+	}
+
+	// mode arrière-plan (équivalent nohup ... &)
+	cmd.Stdout = nil
+	cmd.Stderr = nil
+	cmd.Stdin = nil
+
+	return cmd.Start()
 }
