@@ -45,5 +45,26 @@ func main() {
 
 	fmt.Println("Selected title:", selectedTitle)
 
-	api.getAnimesamaSeasons(selectedTitle, animeList[selectedTitle])
+	seasons := api.getAnimesamaSeasons(selectedTitle, animeList[selectedTitle])
+	
+
+	var selectedSeason string
+	for name := range(seasons) {
+		selectedSeason = name
+		break
+	}
+
+	epCount := api.countEpisodesAnimesama(animeList[selectedTitle], seasons[selectedSeason])
+	if epCount <= 0 {
+		fmt.Println("Aucun épisode n'est disponible pour cet animé")
+		return
+	}
+
+
+	fmt.Println(epCount)
+
+	vidmolyUrl := api.animesamaEpisodes(animeList[selectedTitle], seasons[selectedSeason], epCount-1)
+	master := api.getMasterFromVidmoly(vidmolyUrl)
+
+	fmt.Println(master)
 }
