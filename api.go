@@ -5,7 +5,10 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 )
@@ -15,6 +18,11 @@ const (
 	ANIMESAMA_BASE = "https://anime-sama.to"
 	VOIRANIME_BASE = "https://voir-anime.to"
 )
+
+type Stream struct {
+	Height int
+	URL    string
+}
 
 type Api struct {
 	source string
@@ -225,6 +233,138 @@ func (a *Api) getMasterFromVidmoly(vidmolyURL string) string {
 	match := re.FindString(html)
 
 	return match
+}
+
+func (a *Api) SelectQuality(masterURL string, quality string) string {
+
+	client := &http.Client{
+		Timeout: 20 * time.Second,
+		Transport: &http.Transport{
+			ForceAttemptHTTP2: false,
+		},
+	}
+
+	req, err := http.NewRequest("GET", masterURL, nil)
+	if err != nil {
+		return ""
+	}
+
+	req.Header.Set("User-Agent", AGENT)
+	req.Header.Set("Referer", "https://vidmoly.biz/")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return ""
+	}
+
+	content := string(body)
+
+	// base_url=$(sed 's|/master\.m3u8.*||')
+	baseRe := regexp.MustCompile(`/master\.m3u8.*$`)
+	baseURL := baseRe.ReplaceAllString(masterURL, "")
+
+	lines := strings.Split(content, "\n")
+
+	var streams []Stream
+	var lastHeight int
+
+	for _, line := range lines {
+
+		line = strings.TrimSpace(line)
+
+		if strings.HasPrefix(line, "#EXT-X-STREAM-INF") {
+
+			if strings.Contains(line, "URI=") {
+				lastHeight = 0
+				continue
+			}
+
+			re := regexp.MustCompile(`RESOLUTION=\d+x(\d+)`)
+			m := re.FindStringSubmatch(line)
+
+			if len(m) > 1 {
+				h, _ := strconv.Atoi(m[1])
+				lastHeight = h
+			}
+
+			continue
+		}
+
+		if lastHeight > 0 && line != "" && !strings.HasPrefix(line, "#") {
+
+			url := line
+
+			if !strings.HasPrefix(url, "http") {
+				url = baseURL + "/" + url
+			}
+
+			streams = append(streams, Stream{
+				Height: lastHeight,
+				URL:    url,
+			})
+
+			lastHeight = 0
+		}
+	}
+
+	if len(streams) == 0 {
+		return ""
+	}
+
+	sort.Slice(streams, func(i, j int) bool {
+		return streams[i].Height > streams[j].Height
+	})
+
+	var result Stream
+
+	switch quality {
+
+	case "best":
+		result = streams[0]
+
+	case "worst":
+		result = streams[len(streams)-1]
+
+	case "1080p":
+		for _, s := range streams {
+			if s.Height >= 1080 {
+				result = s
+				break
+			}
+		}
+
+	case "720p":
+		for _, s := range streams {
+			if s.Height >= 720 && s.Height < 1080 {
+				result = s
+				break
+			}
+		}
+
+	case "480p":
+		for _, s := range streams {
+			if s.Height >= 480 && s.Height < 720 {
+				result = s
+				break
+			}
+		}
+
+	default:
+		result = streams[0]
+	}
+
+	// fallback best
+	if result.URL == "" {
+		result = streams[0]
+	}
+
+	return result.URL
 }
 
 func normalizeVidmoly(u string) string {

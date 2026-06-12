@@ -30,10 +30,11 @@ func main() {
 
 	query := strings.Join(flag.Args(), " ")
 
-	m := NewModel(query, source)
-	tea.NewProgram(m).Run()
-
-	return
+	if true {
+		m := NewModel(query, source)
+		tea.NewProgram(m).Run()
+		return
+	}
 
 	api := NewApi("animesama")
 	animeList := api.searchAnimesama(query)
@@ -71,19 +72,18 @@ func main() {
 
 	vidmolyUrl := api.animesamaEpisodes(animeList[selectedTitle], seasons[selectedSeason], selectedEp - 1)
 	master := api.getMasterFromVidmoly(vidmolyUrl)
+	episodeUrl := api.SelectQuality(master, "best")
 
-	playEpisode("mpv", selectedTitle, selectedEp, master, false)
+	playEpisode("mpv", selectedTitle, fmt.Sprint(selectedEp), episodeUrl, true)
 }
 
-
-
-func playEpisode(player string, title string, epNo int, episodeURL string, noDetach bool) error {
+func playEpisode(player string, title string, epNo string, episodeURL string, noDetach bool) error {
 
 	args := []string{
 		"--tls-verify=no",
 		"--referrer=https://vidmoly.biz/",
 		"--user-agent=" + AGENT,
-		"--force-media-title=" + title + " Épisode " + fmt.Sprint(epNo),
+		"--force-media-title=" + title + " Épisode " + epNo,
 		episodeURL,
 	}
 
@@ -104,4 +104,20 @@ func playEpisode(player string, title string, epNo int, episodeURL string, noDet
 	cmd.Stdin = nil
 
 	return cmd.Start()
+}
+
+func runMpvCmd(args []string) tea.Cmd {
+	return func() tea.Msg {
+
+		cmd := exec.Command("mpv", args...)
+
+		err := cmd.Start()
+		if err != nil {
+			return mpvClosedMsg{err}
+		}
+
+		err = cmd.Wait()
+
+		return mpvClosedMsg{err}
+	}
 }
